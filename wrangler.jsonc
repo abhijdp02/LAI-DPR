@@ -1,7 +1,6 @@
-jsonc
 {
-"name": "lai-dpr",
-  "compatiblity_date": "2026-12-17",
+  "name": "lai-dpr",
+  "compatibility_date": "2026-12-17",
   "assets": {
     "directory": "./"
   }
