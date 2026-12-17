@@ -1,0 +1,1392 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>InfraOps Field Logger | M/s Lakshmi Abhishek Infra LLP</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: { 900: '#0b1528', 800: '#112240', 700: '#1b3158' }
+          }
+        }
+      }
+    };
+const SHEET_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxevrqszMC94Nv69TAoAzh-0EfEX_keIML8ly6BpsDbvVV2T1jfUetLmVxOUKH9JUpx7Q/exec";
+
+async function syncToGoogleSheet(payload) {
+  try {
+    await fetch(SHEET_WEBHOOK_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    return { ok: true };
+  } catch (err) {
+    console.error("Sheet sync failed:", err);
+    return { ok: false, error: err };
+  }
+}
+
+
+  </script>
+  <style>
+    body {
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] { -moz-appearance: textfield; }
+    .nav-active {
+      color: #0b1528 !important;
+      background-color: #f59e0b !important;
+    }
+    .locked-input {
+      opacity: 0.68;
+      background-color: #e2e8f0 !important;
+      pointer-events: none;
+    }
+    @media print {
+      body { background: #ffffff !important; padding-bottom: 0 !important; }
+      header, nav, .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .card-box { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="font-sans text-slate-900 min-h-screen pb-28">
+
+  <!-- TOP HEADER WITH ROLE SWITCHER -->
+  <header class="bg-navy-900 text-white sticky top-0 z-30 shadow-md no-print">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 py-2.5 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 shrink-0 rounded-xl bg-amber-500 text-navy-900 font-black flex items-center justify-center text-base shadow">
+            LA
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-extrabold leading-tight truncate">InfraOps Field Logger</h1>
+            <p id="headerSiteLabel" class="text-[11px] text-amber-300 font-semibold truncate">📍 Hadeli to Becha Road (PWD Kondagaon)</p>
+          </div>
+        </div>
+        <div class="shrink-0 flex items-center gap-1.5">
+          <span id="sheetSyncBadge" class="hidden text-[10px] font-black bg-emerald-600 text-white px-2 py-1 rounded-lg">☁️ SYNC</span>
+          <input id="activeDateInput" type="date" onchange="updateActiveDate(this.value)" class="bg-navy-800 border border-slate-700 text-[11px] font-bold text-slate-100 px-2 py-1.5 rounded-xl focus:outline-none focus:border-amber-400" />
+        </div>
+      </div>
+
+      <!-- ROLE SWITCHER -->
+      <div class="grid grid-cols-2 gap-1.5 bg-navy-800 p-1 rounded-2xl border border-slate-700">
+        <button id="roleBtnSupervisor" onclick="setRole('supervisor')" class="py-1.5 rounded-xl text-xs font-black transition">
+          👷 Supervisor
+        </button>
+        <button id="roleBtnPartner" onclick="setRole('partner')" class="py-1.5 rounded-xl text-xs font-black transition">
+          🧑‍💼 Site Engineer / Partner
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- LIVE SITE ENGINEER OTP INBOX BANNER (Visible only in Site Engineer / Partner mode) -->
+  <div id="otpInboxBanner" class="hidden max-w-3xl mx-auto px-3 sm:px-4 pt-3 no-print">
+    <div class="bg-indigo-900 text-white rounded-2xl p-3 shadow-lg border-2 border-indigo-400 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-200">📩 Site Engineer OTP Inbox</div>
+        <div id="otpInboxText" class="text-xs sm:text-sm font-black mt-0.5 truncate"></div>
+      </div>
+      <button onclick="dismissOtpBanner()" class="shrink-0 bg-indigo-700 hover:bg-indigo-600 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl">
+        Hide
+      </button>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION (No alert()/confirm() used) -->
+  <div id="toast" class="fixed top-28 left-1/2 -translate-x-1/2 z-50 hidden bg-navy-900 text-white text-xs sm:text-sm font-bold px-5 py-3 rounded-2xl shadow-2xl border-2 border-amber-400 whitespace-nowrap max-w-[92vw] truncate"></div>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="max-w-3xl mx-auto px-3 sm:px-4 py-4 space-y-4">
+
+    <!-- ENTRY LOCK & OTP STATUS BAR (Shown on Staff & Diesel tabs) -->
+    <div id="lockStatusBar" class="hidden bg-white rounded-2xl p-3.5 shadow-sm border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 no-print">
+      <div id="lockStatusText" class="text-sm font-black flex items-center gap-2"></div>
+      <div id="lockStatusActions" class="flex flex-wrap gap-2"></div>
+    </div>
+
+    <!-- ==================== TAB 1: SITE (साइट चुनें) ==================== -->
+    <section id="tab-site" class="space-y-3">
+      <div class="text-center py-1">
+        <h2 class="text-xl font-black text-slate-900">Select Site / साइट चुनें</h2>
+        <p class="text-xs sm:text-sm text-slate-500 font-semibold">Tap one big card below to work on that road</p>
+      </div>
+      <div id="siteCardsContainer" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 2: STAFF (हाज़िरी) ==================== -->
+    <section id="tab-staff" class="hidden space-y-3">
+      <div class="flex items-center justify-between gap-2 bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div>
+          <h2 class="text-lg font-black text-slate-900">Staff / हाज़िरी</h2>
+          <p id="staffSummaryText" class="text-xs font-bold text-emerald-700">0 Present</p>
+        </div>
+        <button id="addWorkerBtn" onclick="openWorkerModal()" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-navy-900 font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-2xl shadow transition">
+          + Add Worker<br><span class="text-[10px] font-bold">नया कर्मचारी</span>
+        </button>
+      </div>
+      <div id="staffCardsContainer" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 3: DIESEL (गाड़ी डीज़ल) ==================== -->
+    <section id="tab-diesel" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-black text-slate-900">Diesel &amp; Meter / डीज़ल</h2>
+          <p class="text-xs font-semibold text-slate-500">Enter Diesel (L), Opening &amp; Closing</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="text-right">
+            <div id="dieselTabTotal" class="text-xl sm:text-2xl font-black text-navy-900">0 L</div>
+            <div id="dieselTabAlerts" class="text-[11px] font-extrabold text-rose-600">0 CHECK!</div>
+          </div>
+          <button id="addMachineBtn" onclick="openMachineModal()" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-navy-900 font-extrabold text-xs px-3 py-2.5 rounded-2xl shadow transition">
+            + Add Machine<br><span class="text-[10px] font-bold">नई मशीन</span>
+          </button>
+        </div>
+      </div>
+
+      <input id="machineSearch" type="text" oninput="renderDieselTab()" placeholder="🔍 Search machine or driver name..." class="w-full bg-white border-2 border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold focus:outline-none focus:border-amber-500" />
+
+      <div id="dieselCardsContainer" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 4: PARTNER (मालिक रिपोर्ट — Hidden in Supervisor mode) ==================== -->
+    <section id="tab-partner" class="hidden space-y-4">
+      <div class="hidden print-only border-b-2 border-slate-900 pb-2 mb-3">
+        <h1 class="text-xl font-black">M/s Lakshmi Abhishek Infra LLP — Partner Exception Report</h1>
+        <p id="printMeta" class="text-xs font-semibold text-slate-600">Jagdalpur, Chhattisgarh</p>
+      </div>
+
+      <!-- Google Sheets Sync Settings Card -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-emerald-200 card-box space-y-3 no-print">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-black text-emerald-900">📊 Google Sheets Sync Settings</h2>
+            <p class="text-[11px] font-semibold text-slate-500">Auto-push submitted site logs to your free Google Sheet (.xlsx export ready)</p>
+          </div>
+          <span id="webhookStatusPill" class="shrink-0 text-[10px] font-black bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">Not Set</span>
+        </div>
+        <input id="webhookUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+        <div class="flex flex-wrap gap-2">
+          <button onclick="saveWebhookUrl()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-black px-4 py-2.5 rounded-xl shadow transition">
+            💾 Save URL
+          </button>
+          <button onclick="syncNowToGoogleSheet('MANUAL_TEST')" class="bg-navy-900 hover:bg-navy-800 active:scale-95 text-amber-400 text-xs font-black px-4 py-2.5 rounded-xl shadow transition">
+            ☁️ Test / Sync Now
+          </button>
+        </div>
+        <p id="lastSyncText" class="text-[11px] font-semibold text-slate-500">Last synced: Never</p>
+      </div>
+
+      <!-- Pending OTP Requests Inbox -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-indigo-200 card-box space-y-3 no-print">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base sm:text-lg font-black text-indigo-900">🔐 Pending OTP Edit Requests</h2>
+          <span id="partnerOtpBadge" class="bg-indigo-600 text-white text-xs font-black px-3 py-1 rounded-full">0 Pending</span>
+        </div>
+        <div id="partnerOtpList" class="space-y-2"></div>
+      </div>
+
+      <!-- Red-Flag Exception Alerts Panel -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-rose-200 card-box space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base sm:text-lg font-black text-rose-700">🚨 Red-Flag Exception Alerts</h2>
+          <span id="partnerAlertCountBadge" class="bg-rose-600 text-white text-xs font-black px-3 py-1 rounded-full">0 Alerts</span>
+        </div>
+        <div id="partnerAlertsList" class="space-y-2"></div>
+      </div>
+
+      <!-- Diesel Bowser Reconciliation Card -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 card-box space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base sm:text-lg font-black text-slate-900">⛽ Diesel Bowser Stock / डीज़ल टैंक</h2>
+          <span id="bowserClosingBadge" class="bg-navy-900 text-amber-400 text-sm font-black px-3 py-1 rounded-xl">Closing: 9 L</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+            <label class="block text-[10px] font-extrabold uppercase text-slate-500">Opening (L)</label>
+            <input id="recDieselOpen" type="number" oninput="updateRecon('dieselOpening', this.value)" class="w-full text-center text-lg font-black bg-white border border-slate-300 rounded-lg py-1.5 mt-1 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+            <label class="block text-[10px] font-extrabold uppercase text-slate-500">Received (+)</label>
+            <input id="recDieselRecv" type="number" oninput="updateRecon('dieselReceived', this.value)" class="w-full text-center text-lg font-black bg-white border border-slate-300 rounded-lg py-1.5 mt-1 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div class="bg-amber-50 rounded-xl p-2.5 border border-amber-200">
+            <div class="text-[10px] font-extrabold uppercase text-amber-800">Issued (−)</div>
+            <div id="recDieselIssued" class="text-lg font-black text-amber-900 py-2">210 L</div>
+          </div>
+          <div class="bg-emerald-50 rounded-xl p-2.5 border border-emerald-200">
+            <div class="text-[10px] font-extrabold uppercase text-emerald-800">Closing (=)</div>
+            <div id="recDieselClose" class="text-lg font-black text-emerald-900 py-2">9 L</div>
+          </div>
+        </div>
+        <p id="recDieselNote" class="text-xs font-semibold text-slate-500"></p>
+      </div>
+
+      <!-- Cement Bag Stock Reconciliation Card -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 card-box space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base sm:text-lg font-black text-slate-900">🧱 Cement Bags / सीमेंट स्टॉक</h2>
+          <span id="cementClosingBadge" class="bg-navy-900 text-amber-400 text-sm font-black px-3 py-1 rounded-xl">Closing: 473</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+            <label class="block text-[10px] font-extrabold uppercase text-slate-500">Opening</label>
+            <input id="recCementOpen" type="number" oninput="updateRecon('cementOpening', this.value)" class="w-full text-center text-lg font-black bg-white border border-slate-300 rounded-lg py-1.5 mt-1 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+            <label class="block text-[10px] font-extrabold uppercase text-slate-500">Received (+)</label>
+            <input id="recCementRecv" type="number" oninput="updateRecon('cementReceived', this.value)" class="w-full text-center text-lg font-black bg-white border border-slate-300 rounded-lg py-1.5 mt-1 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div class="bg-amber-50 rounded-xl p-2.5 border border-amber-200">
+            <label class="block text-[10px] font-extrabold uppercase text-amber-800">Consumed (−)</label>
+            <input id="recCementCons" type="number" oninput="updateRecon('cementConsumed', this.value)" class="w-full text-center text-lg font-black bg-white border border-amber-300 rounded-lg py-1.5 mt-1 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div class="bg-emerald-50 rounded-xl p-2.5 border border-emerald-200">
+            <div class="text-[10px] font-extrabold uppercase text-emerald-800">Closing (=)</div>
+            <div id="recCementClose" class="text-lg font-black text-emerald-900 py-2">473</div>
+          </div>
+        </div>
+        <p id="recCementNote" class="text-xs font-semibold text-slate-600"></p>
+      </div>
+
+      <!-- Actions: WhatsApp, CSV, Print -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 no-print">
+        <button onclick="copyWhatsAppSummary()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-sm py-3.5 px-4 rounded-2xl shadow transition">
+          📋 Copy WhatsApp Summary
+        </button>
+        <button onclick="exportCSV()" class="bg-navy-900 hover:bg-navy-800 active:scale-95 text-white font-extrabold text-sm py-3.5 px-4 rounded-2xl shadow transition">
+          ⬇️ Export CSV
+        </button>
+        <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-extrabold text-sm py-3.5 px-4 rounded-2xl shadow transition">
+          🖨️ Print Report
+        </button>
+      </div>
+
+      <!-- WhatsApp Preview -->
+      <div class="bg-slate-900 rounded-2xl p-4 no-print">
+        <div class="text-[11px] font-bold uppercase text-amber-400 mb-2">WhatsApp Preview</div>
+        <pre id="whatsappPreview" class="text-emerald-300 text-xs leading-relaxed whitespace-pre-wrap font-mono"></pre>
+      </div>
+
+      <!-- Reset Demo Data -->
+      <div class="text-center pt-2 no-print">
+        <button onclick="resetDemoData()" class="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 px-4 py-2 rounded-xl transition">
+          ↺ Reset Demo Data
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ADD WORKER MODAL -->
+  <div id="workerModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-900">+ Add Worker / नया कर्मचारी</h3>
+        <button onclick="closeWorkerModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-bold text-xl flex items-center justify-center">&times;</button>
+      </div>
+      <form onsubmit="saveNewWorker(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-extrabold text-slate-600 mb-1">Name / नाम *</label>
+          <input id="newWorkerName" type="text" required placeholder="e.g. Suresh Markam" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-base font-bold focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold text-slate-600 mb-1">Role / काम</label>
+          <select id="newWorkerRole" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-base font-bold focus:outline-none focus:border-amber-500">
+            <option>Operator / ऑपरेटर</option>
+            <option>Driver / ड्राइवर</option>
+            <option>Helper / हेल्पर</option>
+            <option>Mason / मिस्त्री</option>
+            <option>Supervisor / सुपरवाइजर</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold text-slate-600 mb-1">Daily Rate (₹) / रोज़ाना दिहाड़ी</label>
+          <input id="newWorkerWage" type="number" required min="100" value="500" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-base font-bold focus:outline-none focus:border-amber-500" />
+        </div>
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-navy-900 font-black text-base py-3.5 rounded-2xl shadow">
+          ✓ Save Worker / सेव करें
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADD MACHINE MODAL -->
+  <div id="machineModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-900">+ Add Machine / नई मशीन</h3>
+        <button onclick="closeMachineModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-bold text-xl flex items-center justify-center">&times;</button>
+      </div>
+      <form onsubmit="saveNewMachine(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-extrabold text-slate-600 mb-1">Machine Name / मशीन का नाम *</label>
+          <input id="newMachineName" type="text" required placeholder="e.g. JCB-209 / Tipper CG-17" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-base font-bold focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold text-slate-600 mb-1">Operator / Driver Name / ड्राइवर का नाम</label>
+          <input id="newMachineOperator" type="text" placeholder="e.g. Ramesh" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-base font-bold focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold text-slate-600 mb-1">Machine Type &amp; Fuel Norm / प्रकार</label>
+          <select id="newMachineNorm" onchange="toggleCustomNormFields()" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-bold focus:outline-none focus:border-amber-500">
+            <option value="HMR|8|JCB">JCB (&le;8 L/hr)</option>
+            <option value="HMR|9|Ajax">Ajax (&le;9 L/hr)</option>
+            <option value="HMR|12|Grader">Grader (&le;12 L/hr)</option>
+            <option value="HMR|12|Dozer">Dozer (&le;12 L/hr)</option>
+            <option value="KM|3.5|Tipper/Truck">Tipper/Truck (&ge;3.5 km/L)</option>
+            <option value="HMR|6|Tractor">Tractor (&le;6 L/hr)</option>
+            <option value="HMR|10|Roller/Other">Roller/Other (&le;10 L/hr)</option>
+            <option value="CUSTOM|0|Custom">Custom / कस्टम मानक</option>
+          </select>
+        </div>
+
+        <!-- Inline Custom Machine Type & Fuel Norm Fields -->
+        <div id="customNormFields" class="hidden bg-amber-50/70 border-2 border-amber-200 rounded-2xl p-3 space-y-2.5">
+          <div>
+            <label class="block text-[11px] font-extrabold text-amber-900 mb-1">Custom Type Label / प्रकार का नाम *</label>
+            <input id="customTypeLabel" type="text" placeholder="e.g. Paver, Water Tanker, Hot Mix Plant" class="w-full bg-white border-2 border-amber-200 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:border-amber-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-extrabold text-amber-900 mb-1">Unit / इकाई</label>
+              <select id="customNormUnit" class="w-full bg-white border-2 border-amber-200 rounded-xl px-2.5 py-2 text-xs font-bold focus:outline-none focus:border-amber-500">
+                <option value="HMR">L/hr Max</option>
+                <option value="KM">km/L Min</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-amber-900 mb-1">Fuel Norm Limit / सीमा *</label>
+              <input id="customNormLimit" type="number" step="0.1" min="0.1" placeholder="e.g. 10 or 4.5" class="w-full bg-white border-2 border-amber-200 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:border-amber-500" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] font-extrabold text-slate-600 mb-1">Diesel (L)</label>
+            <input id="newMachineDiesel" type="number" min="0" step="1" placeholder="0" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-extrabold text-slate-600 mb-1">Open Meter</label>
+            <input id="newMachineOpen" type="number" step="0.1" placeholder="—" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-extrabold text-slate-600 mb-1">Close Meter</label>
+            <input id="newMachineClose" type="number" step="0.1" placeholder="—" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-navy-900 font-black text-base py-3.5 rounded-2xl shadow">
+          ✓ Save Machine / सेव करें
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- OTP UNLOCK MODAL -->
+  <div id="otpModal" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-900">🔐 Site Engineer OTP / ओटीपी डालें</h3>
+        <button onclick="closeOtpModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-bold text-xl flex items-center justify-center">&times;</button>
+      </div>
+      <p class="text-xs font-semibold text-slate-600">
+        A 6-digit OTP has been sent to the Site Engineer. Switch to <strong>Site Engineer / Partner</strong> mode to view it in the OTP Inbox, or enter it below to unlock this site for one edit cycle.
+      </p>
+      <div class="space-y-3">
+        <input id="otpInputField" type="number" placeholder="Enter 6-digit OTP" class="w-full text-center tracking-[0.4em] text-2xl font-black border-2 border-indigo-300 rounded-2xl py-3 focus:outline-none focus:border-indigo-600" />
+        <p id="otpErrorText" class="hidden text-xs font-bold text-rose-600 text-center"></p>
+        <button onclick="verifyEnteredOtp()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base py-3.5 rounded-2xl shadow">
+          ✓ Verify &amp; Unlock / अनलॉक करें
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BIG HIGH-CONTRAST BOTTOM NAVIGATION BAR -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-navy-900 border-t-2 border-slate-800 shadow-2xl no-print">
+    <div id="bottomNavGrid" class="max-w-3xl mx-auto grid grid-cols-3 gap-1 p-1.5">
+      <button data-tab="site" onclick="switchTab('site')" class="nav-btn nav-active rounded-2xl py-2.5 flex flex-col items-center justify-center text-slate-300 transition active:scale-95">
+        <span class="text-2xl leading-none">📍</span>
+        <span class="text-[11px] font-black mt-1">Site</span>
+        <span class="text-[9px] font-bold opacity-80">साइट</span>
+      </button>
+      <button data-tab="staff" onclick="switchTab('staff')" class="nav-btn rounded-2xl py-2.5 flex flex-col items-center justify-center text-slate-300 transition active:scale-95">
+        <span class="text-2xl leading-none">👷</span>
+        <span class="text-[11px] font-black mt-1">Staff</span>
+        <span class="text-[9px] font-bold opacity-80">हाज़िरी</span>
+      </button>
+      <button data-tab="diesel" onclick="switchTab('diesel')" class="nav-btn rounded-2xl py-2.5 flex flex-col items-center justify-center text-slate-300 transition active:scale-95">
+        <span class="text-2xl leading-none">⛽</span>
+        <span class="text-[11px] font-black mt-1">Diesel</span>
+        <span class="text-[9px] font-bold opacity-80">डीज़ल</span>
+      </button>
+      <button id="partnerNavBtn" data-tab="partner" onclick="switchTab('partner')" class="nav-btn hidden rounded-2xl py-2.5 flex flex-col items-center justify-center text-slate-300 transition active:scale-95">
+        <span class="text-2xl leading-none">📊</span>
+        <span class="text-[11px] font-black mt-1">Partner</span>
+        <span class="text-[9px] font-bold opacity-80">मालिक</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'lai_infraops_sheets_v5';
+
+    const SITES = [
+      { id: 'hadeli', name: 'Hadeli to Becha Road (PWD Kondagaon)', hi: 'हडेली से बेचा रोड (कोंडागांव)', engineer: 'Eng. R. Sahu', icon: '🛣️' },
+      { id: 'orchha', name: 'Orchha Nadipara Juwada Road (PWD Narayanpur)', hi: 'ओरछा नदीपारा जुवाड़ा रोड (नारायणपुर)', engineer: 'Eng. A. Verma', icon: '🌉' },
+      { id: 'sonpur', name: 'Sonpur Maroda Road (PWD Narayanpur)', hi: 'सोनपुर मरोड़ा रोड (नारायणपुर)', engineer: 'Eng. P. Netam', icon: '🚧' }
+    ];
+
+    const DEFAULT_MACHINES = [
+      { id: 1,  name: 'JCB-205',              operator: 'Shiv Kumar', category: 'JCB',     diesel: 60, open: '4398.0', close: '4399.5', maxNorm: 8.0,  minKmPerL: null, type: 'HMR' },
+      { id: 2,  name: 'JCB-3549',             operator: 'Mukesh',     category: 'JCB',     diesel: 20, open: '',       close: '',       maxNorm: 8.0,  minKmPerL: null, type: 'HMR' },
+      { id: 3,  name: 'Ajax 4300',            operator: 'Nitin',      category: 'Ajax',    diesel: 30, open: '1561.2', close: '1565.1', maxNorm: 9.0,  minKmPerL: null, type: 'HMR' },
+      { id: 4,  name: 'Tractor Com.',         operator: '-',          category: 'Tractor', diesel: 0,  open: '',       close: '',       maxNorm: 6.0,  minKmPerL: null, type: 'HMR' },
+      { id: 5,  name: 'Roller Koilybeda',     operator: '-',          category: 'Roller',  diesel: 0,  open: '',       close: '',       maxNorm: 10.0, minKmPerL: null, type: 'HMR' },
+      { id: 6,  name: 'Pickup',               operator: '-',          category: 'Pickup',  diesel: 0,  open: '',       close: '',       maxNorm: 10.0, minKmPerL: 8.0,  type: 'KM'  },
+      { id: 7,  name: 'Eicher 6197',          operator: '-',          category: 'Tipper',  diesel: 0,  open: '',       close: '',       maxNorm: 10.0, minKmPerL: 3.5,  type: 'KM'  },
+      { id: 8,  name: 'Eicher 6196',          operator: 'Daudat',     category: 'Tipper',  diesel: 20, open: '',       close: '',       maxNorm: 10.0, minKmPerL: 3.5,  type: 'KM'  },
+      { id: 9,  name: 'Ashok Leyland',        operator: '-',          category: 'Tipper',  diesel: 0,  open: '',       close: '',       maxNorm: 10.0, minKmPerL: 3.5,  type: 'KM'  },
+      { id: 10, name: 'Concrete Pump',        operator: '-',          category: 'Pump',    diesel: 0,  open: '',       close: '',       maxNorm: 10.0, minKmPerL: null, type: 'HMR' },
+      { id: 11, name: 'Dozer',                operator: 'Dinesh',     category: 'Dozer',   diesel: 10, open: '',       close: '',       maxNorm: 12.0, minKmPerL: null, type: 'HMR' },
+      { id: 12, name: 'Shifter',              operator: 'Munna',      category: 'Shifter', diesel: 10, open: '',       close: '',       maxNorm: 8.0,  minKmPerL: null, type: 'HMR' },
+      { id: 13, name: 'Tractor Sarbjeet',     operator: 'Sarbjeet',   category: 'Tractor', diesel: 0,  open: '',       close: '',       maxNorm: 6.0,  minKmPerL: null, type: 'HMR' },
+      { id: 14, name: 'Ajax Rent Jain',       operator: 'Sachin',     category: 'Ajax',    diesel: 30, open: '1384.2', close: '1388.6', maxNorm: 9.0,  minKmPerL: null, type: 'HMR' },
+      { id: 15, name: 'Tractor Brijesh',      operator: 'Brijesh',    category: 'Tractor', diesel: 10, open: '',       close: '',       maxNorm: 6.0,  minKmPerL: null, type: 'HMR' },
+      { id: 16, name: 'Tractor Adma',         operator: 'Adma',       category: 'Tractor', diesel: 0,  open: '',       close: '',       maxNorm: 6.0,  minKmPerL: null, type: 'HMR' },
+      { id: 17, name: 'Tractor Dashru',       operator: 'Dashru',     category: 'Tractor', diesel: 0,  open: '',       close: '',       maxNorm: 6.0,  minKmPerL: null, type: 'HMR' },
+      { id: 18, name: 'Ashok Leyland (Nona)', operator: 'Nona',       category: 'Tipper',  diesel: 20, open: '',       close: '',       maxNorm: 10.0, minKmPerL: 3.5,  type: 'KM'  }
+    ];
+
+    const DEFAULT_WORKERS = [
+      { id: 101, name: 'Shiv Kumar', role: 'JCB-205 Operator',   wage: 750, status: 'P',  advance: 0   },
+      { id: 102, name: 'Mukesh',     role: 'JCB-3549 Operator',  wage: 750, status: 'P',  advance: 200 },
+      { id: 103, name: 'Nitin',      role: 'Ajax 4300 Operator', wage: 700, status: 'P',  advance: 0   },
+      { id: 104, name: 'Daudat',     role: 'Eicher 6196 Driver', wage: 600, status: 'P',  advance: 100 },
+      { id: 105, name: 'Dinesh',     role: 'Dozer Operator',     wage: 700, status: 'HD', advance: 0   },
+      { id: 106, name: 'Munna',      role: 'Shifter Operator',   wage: 550, status: 'P',  advance: 0   },
+      { id: 107, name: 'Sachin',     role: 'Ajax Rent Operator', wage: 700, status: 'P',  advance: 0   },
+      { id: 108, name: 'Brijesh',    role: 'Tractor Driver',     wage: 500, status: 'A',  advance: 0   },
+      { id: 109, name: 'Adma',       role: 'Tractor Driver',     wage: 500, status: 'P',  advance: 0   },
+      { id: 110, name: 'Dashru',     role: 'Tractor Driver',     wage: 500, status: 'P',  advance: 0   },
+      { id: 111, name: 'Nona',       role: 'Ashok Leyland Driver', wage: 600, status: 'P', advance: 150 }
+    ];
+
+    const DEFAULT_STATE = {
+      activeDate: '2026-12-16',
+      role: 'supervisor',
+      activeTab: 'site',
+      selectedSiteId: 'hadeli',
+      lockedSites: {},
+      otpRequests: {},
+      showOtpBanner: false,
+      webhookUrl: '',
+      lastSynced: '',
+      workers: DEFAULT_WORKERS,
+      machines: DEFAULT_MACHINES,
+      recon: {
+        dieselOpening: 54,
+        dieselReceived: 165,
+        cementOpening: 161,
+        cementReceived: 500,
+        cementConsumed: 188
+      }
+    };
+
+    let state = loadState();
+    let pendingDeleteMachineId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return { ...structuredClone(DEFAULT_STATE), ...parsed };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function getActiveSite() {
+      return SITES.find(s => s.id === state.selectedSiteId) || SITES[0];
+    }
+
+    function isSiteLocked() {
+      return Boolean(state.lockedSites && state.lockedSites[state.selectedSiteId]);
+    }
+
+    function updateActiveDate(val) {
+      if (!val) return;
+      state.activeDate = val;
+      saveState();
+      renderPartnerTab();
+    }
+
+    // ================= GOOGLE SHEETS WEBHOOK SYNC =================
+    function buildSheetPayload(otpEvent = null) {
+      const site = getActiveSite();
+      const issued = state.machines.reduce((sum, m) => sum + (parseFloat(m.diesel) || 0), 0);
+      return {
+        date: state.activeDate,
+        site: site.name,
+        submittedBy: state.role === 'partner' ? 'Site Engineer / Partner' : 'Supervisor',
+        attendance: state.workers.map(w => ({
+          name: w.name,
+          role: w.role,
+          status: w.status,
+          advance: Number(w.advance || 0)
+        })),
+        machines: state.machines.map(m => ({
+          name: m.name,
+          operator: m.operator,
+          type: m.customType || m.category || m.type,
+          unit: m.type === 'KM' ? 'km/L' : 'L/hr',
+          norm: m.type === 'KM' ? (m.minKmPerL || 3.5) : (m.maxNorm || 8),
+          diesel: Number(m.diesel || 0),
+          opening: m.open,
+          closing: m.close
+        })),
+        stock: {
+          dieselOpening: Number(state.recon.dieselOpening || 0),
+          dieselReceived: Number(state.recon.dieselReceived || 0),
+          dieselIssued: issued,
+          cementOpening: Number(state.recon.cementOpening || 0),
+          cementReceived: Number(state.recon.cementReceived || 0),
+          cementConsumed: Number(state.recon.cementConsumed || 0)
+        },
+        otpEvent: otpEvent || undefined
+      };
+    }
+
+    async function syncToGoogleSheet(payload) {
+      const url = (state.webhookUrl || '').trim();
+      if (!url) return { ok: false, skipped: true };
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        state.lastSynced = new Date().toLocaleString();
+        saveState();
+        renderWebhookUI();
+        return { ok: true };
+      } catch (err) {
+        console.error('Google Sheet sync failed:', err);
+        return { ok: false, error: err };
+      }
+    }
+
+    function saveWebhookUrl() {
+      const val = (document.getElementById('webhookUrlInput').value || '').trim();
+      state.webhookUrl = val;
+      saveState();
+      renderWebhookUI();
+      showToast(val ? '✓ Google Sheet URL Saved!' : 'URL Cleared');
+    }
+
+    async function syncNowToGoogleSheet(source) {
+      if (!(state.webhookUrl || '').trim()) {
+        showToast('⚠️ Paste & Save Google Sheet URL first');
+        return;
+      }
+      showToast('☁️ Syncing to Google Sheet...');
+      const res = await syncToGoogleSheet(buildSheetPayload({
+        action: source,
+        code: '-',
+        approver: getActiveSite().engineer
+      }));
+      if (res.ok) showToast('✓ Sent to Google Sheet!');
+      else showToast('⚠️ Sync failed. Check URL/Internet.');
+    }
+
+    function renderWebhookUI() {
+      const hasUrl = Boolean((state.webhookUrl || '').trim());
+      document.getElementById('webhookUrlInput').value = state.webhookUrl || '';
+      const pill = document.getElementById('webhookStatusPill');
+      const headerBadge = document.getElementById('sheetSyncBadge');
+      if (hasUrl) {
+        pill.textContent = 'Connected';
+        pill.className = 'shrink-0 text-[10px] font-black bg-emerald-600 text-white px-2.5 py-1 rounded-full';
+        headerBadge.classList.remove('hidden');
+      } else {
+        pill.textContent = 'Not Set';
+        pill.className = 'shrink-0 text-[10px] font-black bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full';
+        headerBadge.classList.add('hidden');
+      }
+      document.getElementById('lastSyncText').textContent = state.lastSynced
+        ? `Last synced: ${state.lastSynced}`
+        : 'Last synced: Never';
+    }
+
+    // ================= ROLE & NAVIGATION =================
+    function setRole(role) {
+      state.role = role;
+      if (role === 'supervisor' && state.activeTab === 'partner') {
+        state.activeTab = 'site';
+      }
+      saveState();
+      renderAll();
+      showToast(role === 'supervisor' ? '👷 Supervisor Mode' : '🧑‍💼 Site Engineer / Partner Mode');
+    }
+
+    function switchTab(tabId) {
+      if (tabId === 'partner' && state.role !== 'partner') return;
+      state.activeTab = tabId;
+      saveState();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ================= LOCK & OTP APPROVAL FLOW =================
+    async function lockCurrentSite() {
+      state.lockedSites[state.selectedSiteId] = true;
+      delete state.otpRequests[state.selectedSiteId];
+      state.showOtpBanner = false;
+      saveState();
+      renderAll();
+
+      if ((state.webhookUrl || '').trim()) {
+        showToast('🔒 Locked & Syncing to Google Sheet...');
+        const res = await syncToGoogleSheet(buildSheetPayload());
+        showToast(res.ok ? '🔒 Locked & Synced to Sheet!' : '🔒 Locked (Sheet sync offline)');
+      } else {
+        showToast('🔒 Entry Submitted & Locked!');
+      }
+    }
+
+    function requestEditOtp() {
+      const site = getActiveSite();
+      const otp = String(Math.floor(100000 + Math.random() * 900000));
+      state.otpRequests[site.id] = {
+        otp,
+        siteName: site.name,
+        engineer: site.engineer,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      state.showOtpBanner = true;
+      saveState();
+      renderAll();
+      openOtpModal();
+      showToast(`📩 OTP sent to ${site.engineer}`);
+
+      if ((state.webhookUrl || '').trim()) {
+        syncToGoogleSheet(buildSheetPayload({ action: 'OTP_REQUESTED', code: otp, approver: site.engineer }));
+      }
+    }
+
+    function openOtpModal() {
+      document.getElementById('otpInputField').value = '';
+      document.getElementById('otpErrorText').classList.add('hidden');
+      document.getElementById('otpModal').classList.remove('hidden');
+    }
+
+    function closeOtpModal() {
+      document.getElementById('otpModal').classList.add('hidden');
+    }
+
+    function verifyEnteredOtp() {
+      const siteId = state.selectedSiteId;
+      const req = state.otpRequests[siteId];
+      const entered = (document.getElementById('otpInputField').value || '').trim();
+      const errEl = document.getElementById('otpErrorText');
+
+      if (!req || entered !== req.otp) {
+        errEl.textContent = 'Wrong OTP! Switch to Site Engineer / Partner mode to view the 6-digit OTP.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const approvedOtp = req.otp;
+      state.lockedSites[siteId] = false;
+      delete state.otpRequests[siteId];
+      if (Object.keys(state.otpRequests).length === 0) state.showOtpBanner = false;
+      saveState();
+      closeOtpModal();
+      renderAll();
+      showToast('🔓 Unlocked for 1 Edit Cycle!');
+
+      if ((state.webhookUrl || '').trim()) {
+        syncToGoogleSheet(buildSheetPayload({ action: 'OTP_VERIFIED_UNLOCK', code: approvedOtp, approver: getActiveSite().engineer }));
+      }
+    }
+
+    function approveOtpDirectly(siteId) {
+      const req = state.otpRequests[siteId];
+      state.lockedSites[siteId] = false;
+      delete state.otpRequests[siteId];
+      if (Object.keys(state.otpRequests).length === 0) state.showOtpBanner = false;
+      saveState();
+      renderAll();
+      showToast('✓ OTP Approved — Site Unlocked!');
+
+      if ((state.webhookUrl || '').trim() && req) {
+        syncToGoogleSheet(buildSheetPayload({ action: 'OTP_APPROVED_BY_ENGINEER', code: req.otp, approver: req.engineer }));
+      }
+    }
+
+    function copyOtpCode(code) {
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`📋 OTP ${code} Copied`);
+      } catch (e) {
+        showToast(`OTP: ${code}`);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function dismissOtpBanner() {
+      state.showOtpBanner = false;
+      saveState();
+      renderOtpBanner();
+    }
+
+    function renderOtpBanner() {
+      const banner = document.getElementById('otpInboxBanner');
+      const keys = Object.keys(state.otpRequests || {});
+      if (state.role !== 'partner' || !state.showOtpBanner || keys.length === 0) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const latest = state.otpRequests[keys[keys.length - 1]];
+      document.getElementById('otpInboxText').textContent =
+        `${latest.engineer} • ${latest.siteName.split('(')[0].trim()} • OTP: ${latest.otp}`;
+      banner.classList.remove('hidden');
+    }
+
+    // ================= MACHINE FUEL EVALUATION =================
+    function evalMachine(m) {
+      const diesel = parseFloat(m.diesel) || 0;
+      const hasOpen = m.open !== '' && m.open !== null && !isNaN(parseFloat(m.open));
+      const hasClose = m.close !== '' && m.close !== null && !isNaN(parseFloat(m.close));
+
+      if (diesel <= 0) {
+        return { status: 'IDLE', run: 0, rate: 0, badge: 'NO FUEL', color: 'bg-slate-100 text-slate-500 border-slate-200', reason: '' };
+      }
+      if (!hasOpen || !hasClose) {
+        return {
+          status: 'MISSING',
+          run: 0,
+          rate: 0,
+          badge: 'CHECK! / मीटर लिखें',
+          color: 'bg-rose-600 text-white border-rose-700',
+          reason: `${diesel} L issued with NO meter reading`
+        };
+      }
+      const run = parseFloat(m.close) - parseFloat(m.open);
+      if (run <= 0) {
+        return {
+          status: 'CHECK',
+          run: 0,
+          rate: 0,
+          badge: 'CHECK! / गलत रीडिंग',
+          color: 'bg-rose-600 text-white border-rose-700',
+          reason: `Closing (${m.close}) ≤ Opening (${m.open})`
+        };
+      }
+      if (m.type === 'HMR') {
+        const rate = diesel / run;
+        if (rate > m.maxNorm) {
+          return {
+            status: 'ABNORMAL',
+            run,
+            rate,
+            badge: `CHECK! ${rate.toFixed(1)} L/hr`,
+            color: 'bg-rose-600 text-white border-rose-700',
+            reason: `${diesel} L for ${run.toFixed(1)} hrs = ${rate.toFixed(1)} L/hr (Max ${m.maxNorm})`
+          };
+        }
+        return {
+          status: 'OK',
+          run,
+          rate,
+          badge: `OK ✓ ${rate.toFixed(1)} L/hr`,
+          color: 'bg-emerald-600 text-white border-emerald-700',
+          reason: `${run.toFixed(1)} hrs • ${rate.toFixed(1)} L/hr`
+        };
+      } else {
+        const kmPerL = run / diesel;
+        if (m.minKmPerL && kmPerL < m.minKmPerL) {
+          return {
+            status: 'ABNORMAL',
+            run,
+            rate: kmPerL,
+            badge: `CHECK! ${kmPerL.toFixed(1)} km/L`,
+            color: 'bg-rose-600 text-white border-rose-700',
+            reason: `${run.toFixed(1)} km on ${diesel} L = ${kmPerL.toFixed(1)} km/L (Min ${m.minKmPerL})`
+          };
+        }
+        return {
+          status: 'OK',
+          run,
+          rate: kmPerL,
+          badge: `OK ✓ ${kmPerL.toFixed(1)} km/L`,
+          color: 'bg-emerald-600 text-white border-emerald-700',
+          reason: `${run.toFixed(1)} km • ${kmPerL.toFixed(1)} km/L`
+        };
+      }
+    }
+
+    // ================= MASTER RENDER =================
+    function renderAll() {
+      const site = getActiveSite();
+      document.getElementById('headerSiteLabel').textContent = `📍 ${site.name}`;
+      document.getElementById('activeDateInput').value = state.activeDate || '2026-12-16';
+      document.getElementById('printMeta').textContent = `Date: ${state.activeDate} • Site: ${site.name} • Jagdalpur, Chhattisgarh`;
+
+      const supBtn = document.getElementById('roleBtnSupervisor');
+      const parBtn = document.getElementById('roleBtnPartner');
+      if (state.role === 'supervisor') {
+        supBtn.className = 'py-1.5 rounded-xl text-xs font-black bg-amber-500 text-navy-900 shadow transition';
+        parBtn.className = 'py-1.5 rounded-xl text-xs font-black text-slate-300 hover:text-white transition';
+      } else {
+        supBtn.className = 'py-1.5 rounded-xl text-xs font-black text-slate-300 hover:text-white transition';
+        parBtn.className = 'py-1.5 rounded-xl text-xs font-black bg-amber-500 text-navy-900 shadow transition';
+      }
+
+      const partnerNavBtn = document.getElementById('partnerNavBtn');
+      const navGrid = document.getElementById('bottomNavGrid');
+      if (state.role === 'partner') {
+        partnerNavBtn.classList.remove('hidden');
+        navGrid.classList.remove('grid-cols-3');
+        navGrid.classList.add('grid-cols-4');
+      } else {
+        partnerNavBtn.classList.add('hidden');
+        navGrid.classList.remove('grid-cols-4');
+        navGrid.classList.add('grid-cols-3');
+      }
+
+      ['site', 'staff', 'diesel', 'partner'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== state.activeTab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('nav-active', btn.dataset.tab === state.activeTab);
+      });
+
+      renderWebhookUI();
+      renderOtpBanner();
+      renderLockStatusBar();
+      renderSiteTab();
+      renderStaffTab();
+      renderDieselTab();
+      renderPartnerTab();
+    }
+
+    function renderLockStatusBar() {
+      const bar = document.getElementById('lockStatusBar');
+      const textEl = document.getElementById('lockStatusText');
+      const actionsEl = document.getElementById('lockStatusActions');
+
+      if (state.activeTab !== 'staff' && state.activeTab !== 'diesel') {
+        bar.classList.add('hidden');
+        return;
+      }
+
+      bar.classList.remove('hidden');
+      const locked = isSiteLocked();
+      const pendingOtp = state.otpRequests[state.selectedSiteId];
+
+      if (locked) {
+        bar.className = 'bg-rose-50 rounded-2xl p-3.5 shadow-sm border-2 border-rose-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 no-print';
+        textEl.innerHTML = `<span class="bg-rose-600 text-white text-[11px] font-black px-2.5 py-1 rounded-full">🔒 LOCKED</span> <span class="text-rose-900 text-xs sm:text-sm font-black">Submitted — Read Only</span>`;
+        actionsEl.innerHTML = pendingOtp
+          ? `<button onclick="openOtpModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black px-4 py-2 rounded-xl shadow">🔑 Enter OTP</button>
+             <button onclick="requestEditOtp()" class="bg-white border border-indigo-300 text-indigo-800 text-xs font-bold px-3 py-2 rounded-xl">Resend OTP</button>`
+          : `<button onclick="requestEditOtp()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black px-4 py-2 rounded-xl shadow">🔐 Request Edit (OTP) / सुधार के लिए OTP माँगें</button>`;
+      } else {
+        bar.className = 'bg-emerald-50 rounded-2xl p-3.5 shadow-sm border-2 border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 no-print';
+        textEl.innerHTML = `<span class="bg-emerald-600 text-white text-[11px] font-black px-2.5 py-1 rounded-full">OPEN</span> <span class="text-emerald-900 text-xs sm:text-sm font-black">Ready to enter daily details</span>`;
+        actionsEl.innerHTML = `<button onclick="lockCurrentSite()" class="bg-navy-900 hover:bg-navy-800 active:scale-95 text-amber-400 text-xs font-black px-4 py-2.5 rounded-xl shadow">✓ Submit &amp; Lock Entry / जमा करें और लॉक करें</button>`;
+      }
+    }
+
+    function renderSiteTab() {
+      const container = document.getElementById('siteCardsContainer');
+      container.innerHTML = SITES.map(s => {
+        const selected = s.id === state.selectedSiteId;
+        const locked = Boolean(state.lockedSites[s.id]);
+        return `
+          <button onclick="selectSite('${s.id}')" class="w-full text-left p-5 rounded-3xl border-4 transition active:scale-[0.98] shadow-sm flex items-center gap-4 ${
+            selected
+              ? 'bg-navy-900 text-white border-amber-400 shadow-lg'
+              : 'bg-white text-slate-900 border-slate-200 hover:border-amber-300'
+          }">
+            <div class="w-14 h-14 shrink-0 rounded-2xl flex items-center justify-center text-3xl ${selected ? 'bg-amber-500' : 'bg-slate-100'}">
+              ${s.icon}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-base sm:text-lg font-black leading-snug">${s.name}</div>
+              <div class="text-xs font-bold mt-0.5 ${selected ? 'text-amber-300' : 'text-slate-500'}">${s.hi} • ${s.engineer}</div>
+            </div>
+            <div class="shrink-0 flex flex-col items-end gap-1">
+              <span class="text-[11px] font-black px-3 py-1 rounded-full ${locked ? 'bg-rose-600 text-white' : 'bg-emerald-500 text-white'}">
+                ${locked ? '🔒 LOCKED' : 'OPEN'}
+              </span>
+              ${selected ? `<span class="text-[10px] font-black text-amber-400">✓ ACTIVE</span>` : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectSite(id) {
+      state.selectedSiteId = id;
+      saveState();
+      renderAll();
+      showToast(`📍 ${getActiveSite().name.split('(')[0].trim()}`);
+    }
+
+    function renderStaffTab() {
+      const locked = isSiteLocked() && state.role === 'supervisor';
+      const addBtn = document.getElementById('addWorkerBtn');
+      addBtn.disabled = locked;
+      addBtn.classList.toggle('opacity-50', locked);
+
+      const presentCount = state.workers.reduce((acc, w) => acc + (w.status === 'P' ? 1 : w.status === 'HD' ? 0.5 : 0), 0);
+      document.getElementById('staffSummaryText').textContent = `${presentCount} / ${state.workers.length} Present (हाज़िरी)`;
+
+      const container = document.getElementById('staffCardsContainer');
+      container.innerHTML = state.workers.map(w => {
+        const btn = (code, label, hi, activeBg) => `
+          <button ${locked ? 'disabled' : ''} onclick="setWorkerStatus(${w.id}, '${code}')" class="flex-1 py-3 rounded-2xl font-black text-base border-2 transition ${locked ? 'cursor-not-allowed opacity-75' : 'active:scale-95'} ${
+            w.status === code
+              ? `${activeBg} text-white border-transparent shadow-md`
+              : 'bg-slate-50 text-slate-600 border-slate-200'
+          }">
+            <div>${label}</div>
+            <div class="text-[10px] font-bold opacity-90">${hi}</div>
+          </button>
+        `;
+
+        return `
+          <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-lg font-black text-slate-900 leading-tight">${w.name}</div>
+                <div class="text-xs font-bold text-slate-500">${w.role} • ₹${w.wage}/day</div>
+              </div>
+              <div class="flex items-center gap-1.5 bg-slate-50 border-2 border-slate-200 rounded-xl px-2.5 py-1.5 ${locked ? 'locked-input' : ''}">
+                <span class="text-[10px] font-extrabold text-slate-500">₹ Adv</span>
+                <input ${locked ? 'disabled' : ''} type="number" min="0" value="${w.advance || 0}" onchange="setWorkerAdvance(${w.id}, this.value)" class="w-16 text-right font-black text-sm bg-transparent focus:outline-none" />
+              </div>
+            </div>
+            <div class="flex gap-2">
+              ${btn('P', 'P', 'Present', 'bg-emerald-600')}
+              ${btn('HD', 'HD', 'Half / आधा', 'bg-amber-500 !text-navy-900')}
+              ${btn('A', 'A', 'Absent / नहीं', 'bg-rose-600')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setWorkerStatus(id, status) {
+      if (isSiteLocked() && state.role === 'supervisor') return;
+      const w = state.workers.find(x => x.id === id);
+      if (w) { w.status = status; saveState(); renderAll(); }
+    }
+
+    function setWorkerAdvance(id, val) {
+      if (isSiteLocked() && state.role === 'supervisor') return;
+      const w = state.workers.find(x => x.id === id);
+      if (w) { w.advance = Math.max(0, parseFloat(val) || 0); saveState(); }
+    }
+
+    function openWorkerModal() {
+      if (isSiteLocked() && state.role === 'supervisor') return;
+      document.getElementById('workerModal').classList.remove('hidden');
+    }
+    function closeWorkerModal() { document.getElementById('workerModal').classList.add('hidden'); }
+
+    function saveNewWorker(e) {
+      e.preventDefault();
+      if (isSiteLocked() && state.role === 'supervisor') return;
+      state.workers.unshift({
+        id: Date.now(),
+        name: document.getElementById('newWorkerName').value.trim(),
+        role: document.getElementById('newWorkerRole').value,
+        wage: parseFloat(document.getElementById('newWorkerWage').value) || 500,
+        status: 'P',
+        advance: 0
+      });
+      saveState();
+      closeWorkerModal();
+      e.target.reset();
+      renderAll();
+      showToast('✓ Worker Added!');
+    }
+
+    function renderDieselTab() {
+      const locked = isSiteLocked() && state.role === 'supervisor';
+      const canManageMachines = !locked;
+      const addMachineBtn = document.getElementById('addMachineBtn');
+      if (addMachineBtn) {
+        addMachineBtn.disabled = !canManageMachines;
+        addMachineBtn.classList.toggle('opacity-50', !canManageMachines);
+        addMachineBtn.classList.toggle('cursor-not-allowed', !canManageMachines);
+      }
+
+      const q = (document.getElementById('machineSearch').value || '').toLowerCase().trim();
+      let totalDiesel = 0;
+      let alertCount = 0;
+
+      state.machines.forEach(m => {
+        totalDiesel += parseFloat(m.diesel) || 0;
+        const ev = evalMachine(m);
+        if (ev.status === 'ABNORMAL' || ev.status === 'MISSING' || ev.status === 'CHECK') alertCount++;
+      });
+
+      document.getElementById('dieselTabTotal').textContent = `${totalDiesel} L`;
+      document.getElementById('dieselTabAlerts').textContent = alertCount > 0 ? `🚨 ${alertCount} CHECK!` : '✓ All OK';
+      document.getElementById('dieselTabAlerts').className = `text-xs font-black ${alertCount > 0 ? 'text-rose-600' : 'text-emerald-600'}`;
+
+      const filtered = state.machines.filter(m =>
+        !q || m.name.toLowerCase().includes(q) || (m.operator || '').toLowerCase().includes(q)
+      );
+
+      const container = document.getElementById('dieselCardsContainer');
+      container.innerHTML = filtered.map((m, idx) => {
+        const ev = evalMachine(m);
+        const isBad = ev.status === 'ABNORMAL' || ev.status === 'MISSING' || ev.status === 'CHECK';
+        const isConfirming = pendingDeleteMachineId === m.id;
+        return `
+          <div class="bg-white rounded-3xl p-4 shadow-sm border-2 ${isBad ? 'border-rose-300' : 'border-slate-200'} space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-base sm:text-lg font-black text-slate-900 truncate">${idx + 1}. ${m.name}</div>
+                <div class="text-xs font-bold text-slate-500">👤 ${m.operator} • ${m.customType || m.category || m.type}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-[11px] font-black px-3 py-1.5 rounded-full border ${ev.color}">
+                  ${ev.badge}
+                </span>
+                ${canManageMachines ? `
+                  <button onclick="handleDeleteMachine(${m.id})" title="Delete machine" class="${
+                    isConfirming
+                      ? 'bg-rose-600 text-white text-[10px] font-black px-2.5 py-1.5 rounded-xl'
+                      : 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-sm px-2.5 py-1 rounded-xl'
+                  } transition">
+                    ${isConfirming ? 'Delete?' : '🗑️'}
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-2 text-center">
+                <label class="block text-[10px] font-extrabold text-amber-800 uppercase">Diesel (L)<br>डीज़ल</label>
+                <input ${locked ? 'disabled' : ''} type="number" step="1" min="0" value="${m.diesel || ''}" placeholder="0" onchange="updateMachine(${m.id}, 'diesel', this.value)" class="w-full text-center text-lg font-black bg-white rounded-xl py-1.5 mt-1 border border-amber-300 focus:outline-none focus:border-amber-600 ${locked ? 'locked-input' : ''}" />
+              </div>
+              <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-2 text-center">
+                <label class="block text-[10px] font-extrabold text-slate-600 uppercase">Open<br>शुरू मीटर</label>
+                <input ${locked ? 'disabled' : ''} type="number" step="0.1" value="${m.open}" placeholder="—" onchange="updateMachine(${m.id}, 'open', this.value)" class="w-full text-center text-base font-black bg-white rounded-xl py-1.5 mt-1 border border-slate-300 focus:outline-none focus:border-amber-500 ${locked ? 'locked-input' : ''}" />
+              </div>
+              <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-2 text-center">
+                <label class="block text-[10px] font-extrabold text-slate-600 uppercase">Close<br>बंद मीटर</label>
+                <input ${locked ? 'disabled' : ''} type="number" step="0.1" value="${m.close}" placeholder="—" onchange="updateMachine(${m.id}, 'close', this.value)" class="w-full text-center text-base font-black bg-white rounded-xl py-1.5 mt-1 border border-slate-300 focus:outline-none focus:border-amber-500 ${locked ? 'locked-input' : ''}" />
+              </div>
+            </div>
+            ${ev.reason ? `<div class="text-xs font-bold ${isBad ? 'text-rose-700' : 'text-emerald-700'}">${ev.reason}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateMachine(id, field, val) {
+      if (isSiteLocked() && state.role === 'supervisor') return;
+      const m = state.machines.find(x => x.id === id);
+      if (!m) return;
+      if (field === 'diesel') m.diesel = val === '' ? 0 : Math.max(0, parseFloat(val) || 0);
+      else m[field] = val.trim();
+      saveState();
+      renderDieselTab();
+      renderPartnerTab();
+    }
+
+    function openMachineModal() {
+      if (isSiteLocked() && state.role === 'supervisor') return;
+      toggleCustomNormFields();
+      document.getElementById('machineModal').classList.remove('hidden');
+    }
+
+    function closeMachineModal() {
+      document.getElementById('machineModal').classList.add('hidden');
+      document.getElementById('customNormFields').classList.add('hidden');
+    }
+
+    function toggleCustomNormFields() {
+      const val = document.getElementById('newMachineNorm').value;
+      const isCustom = val.startsWith('CUSTOM');
+      const fields = document.getElementById('customNormFields');
+      const labelInput = document.getElementById('customTypeLabel');
+      const limitInput = document.getElementById('customNormLimit');
+      fields.classList.toggle('hidden', !isCustom);
+      labelInput.required = isCustom;
+      limitInput.required = isCustom;
+    }
+
+    function saveNewMachine(e) {
+      e.preventDefault();
+      if (isSiteLocked() && state.role === 'supervisor') return;
+
+      const name = document.getElementById('newMachineName').value.trim();
+      const operator = document.getElementById('newMachineOperator').value.trim() || '-';
+      const normRaw = document.getElementById('newMachineNorm').value;
+      let [type, normVal, category] = normRaw.split('|');
+      let customType = null;
+      let normLimit = parseFloat(normVal);
+
+      if (type === 'CUSTOM') {
+        customType = document.getElementById('customTypeLabel').value.trim() || 'Custom';
+        category = customType;
+        type = document.getElementById('customNormUnit').value;
+        normLimit = Math.max(0.1, parseFloat(document.getElementById('customNormLimit').value) || 8.0);
+      }
+
+      const diesel = Math.max(0, parseFloat(document.getElementById('newMachineDiesel').value) || 0);
+      const open = document.getElementById('newMachineOpen').value.trim();
+      const close = document.getElementById('newMachineClose').value.trim();
+
+      state.machines.push({
+        id: Date.now(),
+        name,
+        operator,
+        category,
+        customType,
+        diesel,
+        open,
+        close,
+        type,
+        maxNorm: type === 'HMR' ? normLimit : 10.0,
+        minKmPerL: type === 'KM' ? normLimit : null
+      });
+
+      saveState();
+      e.target.reset();
+      closeMachineModal();
+      renderDieselTab();
+      renderPartnerTab();
+      showToast(`✓ ${name} Added!`);
+    }
+
+    function handleDeleteMachine(id) {
+      if (isSiteLocked() && state.role === 'supervisor') return;
+      if (pendingDeleteMachineId !== id) {
+        pendingDeleteMachineId = id;
+        renderDieselTab();
+        clearTimeout(window._delTimer);
+        window._delTimer = setTimeout(() => {
+          pendingDeleteMachineId = null;
+          renderDieselTab();
+        }, 3500);
+        return;
+      }
+
+      pendingDeleteMachineId = null;
+      state.machines = state.machines.filter(m => m.id !== id);
+      saveState();
+      renderDieselTab();
+      renderPartnerTab();
+      showToast('🗑️ Machine Deleted');
+    }
+
+    function updateRecon(field, val) {
+      state.recon[field] = Math.max(0, parseFloat(val) || 0);
+      saveState();
+      renderPartnerTab();
+    }
+
+    function renderPartnerTab() {
+      // Pending OTP Requests
+      const otpEntries = Object.entries(state.otpRequests || {});
+      document.getElementById('partnerOtpBadge').textContent = `${otpEntries.length} Pending`;
+      const otpListEl = document.getElementById('partnerOtpList');
+      if (otpEntries.length === 0) {
+        otpListEl.innerHTML = `<div class="text-xs font-semibold text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">No pending OTP edit requests from supervisors.</div>`;
+      } else {
+        otpListEl.innerHTML = otpEntries.map(([siteId, req]) => `
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-black text-indigo-900">${req.siteName}</div>
+              <div class="text-xs font-bold text-indigo-700">OTP: <span class="tracking-widest bg-white px-2 py-0.5 rounded border border-indigo-300">${req.otp}</span> • ${req.time}</div>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="copyOtpCode('${req.otp}')" class="bg-white border border-indigo-300 text-indigo-800 text-xs font-black px-2.5 py-2 rounded-xl">Copy</button>
+              <button onclick="approveOtpDirectly('${siteId}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-3 py-2 rounded-xl shadow">
+                ✓ Approve &amp; Unlock
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Bowser & Cement Reconciliation
+      const issued = state.machines.reduce((sum, m) => sum + (parseFloat(m.diesel) || 0), 0);
+      const r = state.recon;
+
+      const dAvail = (r.dieselOpening || 0) + (r.dieselReceived || 0);
+      const dClose = dAvail - issued;
+
+      document.getElementById('recDieselOpen').value = r.dieselOpening;
+      document.getElementById('recDieselRecv').value = r.dieselReceived;
+      document.getElementById('recDieselIssued').textContent = `${issued} L`;
+      document.getElementById('recDieselClose').textContent = `${dClose} L`;
+      document.getElementById('bowserClosingBadge').textContent = `Closing: ${dClose} L`;
+      document.getElementById('recDieselNote').textContent =
+        `Opening ${r.dieselOpening} L + Received ${r.dieselReceived} L = ${dAvail} L available − ${issued} L issued = ${dClose} L closing balance.`;
+
+      const cAvail = (r.cementOpening || 0) + (r.cementReceived || 0);
+      const cClose = cAvail - (r.cementConsumed || 0);
+
+      document.getElementById('recCementOpen').value = r.cementOpening;
+      document.getElementById('recCementRecv').value = r.cementReceived;
+      document.getElementById('recCementCons').value = r.cementConsumed;
+      document.getElementById('recCementClose').textContent = `${cClose}`;
+      document.getElementById('cementClosingBadge').textContent = `Closing: ${cClose}`;
+
+      const ajaxHrs = state.machines
+        .filter(m => m.name.toLowerCase().includes('ajax'))
+        .reduce((sum, m) => sum + Math.max(0, (parseFloat(m.close) || 0) - (parseFloat(m.open) || 0)), 0);
+      const bagsPerHr = ajaxHrs > 0 ? (r.cementConsumed / ajaxHrs).toFixed(1) : '—';
+      document.getElementById('recCementNote').textContent =
+        `Opening ${r.cementOpening} + Received ${r.cementReceived} = ${cAvail} − ${r.cementConsumed} consumed = ${cClose} bags closing. Avg: ${bagsPerHr} bags / Ajax hr (${ajaxHrs.toFixed(1)} hrs total).`;
+
+      // Red-Flag Exception Alerts
+      const abnormal = [];
+      let unverifiedDiesel = 0;
+
+      state.machines.forEach(m => {
+        const ev = evalMachine(m);
+        if (ev.status === 'ABNORMAL' || ev.status === 'CHECK') {
+          abnormal.push({ title: `${m.name} (${m.operator})`, detail: ev.reason, type: 'FUEL' });
+        } else if (ev.status === 'MISSING') {
+          unverifiedDiesel += parseFloat(m.diesel) || 0;
+          abnormal.push({ title: `${m.name} (${m.operator})`, detail: ev.reason, type: 'METER' });
+        }
+      });
+
+      document.getElementById('partnerAlertCountBadge').textContent = `${abnormal.length} Alerts`;
+      const alertsEl = document.getElementById('partnerAlertsList');
+      if (abnormal.length === 0) {
+        alertsEl.innerHTML = `<div class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl p-3 text-sm font-bold">✓ No red flags today! All fuel entries have valid meters and normal mileage.</div>`;
+      } else {
+        const summaryBanner = unverifiedDiesel > 0
+          ? `<div class="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-2.5 text-xs font-extrabold">⚠️ Total Unverified Diesel (No Meter): ${unverifiedDiesel} L (${issued > 0 ? Math.round(unverifiedDiesel * 100 / issued) : 0}% of today's fuel)</div>`
+          : '';
+        alertsEl.innerHTML = summaryBanner + abnormal.map(a => `
+          <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-start justify-between gap-2">
+            <div>
+              <div class="text-sm font-black text-rose-900">${a.title}</div>
+              <div class="text-xs font-bold text-rose-700">${a.detail}</div>
+            </div>
+            <span class="shrink-0 text-[10px] font-black bg-rose-600 text-white px-2 py-0.5 rounded-full">${a.type}</span>
+          </div>
+        `).join('');
+      }
+
+      // WhatsApp Summary Preview
+      const presentCount = state.workers.reduce((acc, w) => acc + (w.status === 'P' ? 1 : w.status === 'HD' ? 0.5 : 0), 0);
+      const alertLines = abnormal.map(a => `• ${a.title}: ${a.detail}`).join('\n') || '• None';
+
+      document.getElementById('whatsappPreview').textContent =
+`*M/s Lakshmi Abhishek Infra LLP*
+📅 Date: ${state.activeDate}
+📍 Site: ${getActiveSite().name}
+
+👷 Staff Present: ${presentCount} / ${state.workers.length}
+⛽ Diesel: Open ${r.dieselOpening}L + Recv ${r.dieselReceived}L − Issued ${issued}L = *${dClose}L Closing*
+🧱 Cement: Open ${r.cementOpening} + Recv ${r.cementReceived} − Used ${r.cementConsumed} = *${cClose} Bags*
+
+🚨 *Red-Flag Alerts (${abnormal.length}):*
+${alertLines}`;
+    }
+
+    function copyWhatsAppSummary() {
+      const text = document.getElementById('whatsappPreview').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('✓ Copied for WhatsApp!');
+      } catch (e) {
+        showToast('Copy failed. Please select text.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function exportCSV() {
+      let csv = 'TYPE,DATE,SITE,NAME,OPERATOR_OR_ROLE,DIESEL_L_OR_STATUS,OPEN_METER,CLOSE_METER,NOTE\n';
+      const siteName = getActiveSite().name;
+      state.workers.forEach(w => {
+        csv += `STAFF,${state.activeDate},"${siteName}","${w.name}","${w.role}",${w.status},,,"Advance: Rs.${w.advance || 0}"\n`;
+      });
+      state.machines.forEach(m => {
+        const ev = evalMachine(m);
+        csv += `DIESEL,${state.activeDate},"${siteName}","${m.name}","${m.operator}",${m.diesel},${m.open},${m.close},"${ev.badge} ${ev.reason}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `InfraOps_${state.activeDate}_${state.selectedSiteId}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('⬇️ CSV Downloaded!');
+    }
+
+    function resetDemoData() {
+      state = structuredClone(DEFAULT_STATE);
+      saveState();
+      renderAll();
+      showToast('↺ Demo Data Reset');
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
+```
