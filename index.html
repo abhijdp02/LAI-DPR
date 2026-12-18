@@ -1,4 +1,3 @@
- html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -397,7 +396,14 @@
             <option>Driver / ड्राइवर</option>
             <option>Helper / हेल्पर</option>
             <option>Mason / मिस्त्री</option>
-            <option>Supervisor / सुपरवाइजर</option>
+            <option>Welder / वेल्डर</option>
+            <option>Carpenter / बढ़ई</option>
+            <option>Electrician / इलेक्ट्रीशियन</option>
+            <option>Bar Bender / सरिया मिस्त्री</option>
+            <option>Watchman / चौकीदार</option>
+            <option>Labour / मजदूर</option>
+            <option>Foreman / फोरमैन</option>
+            <option>Other / अन्य</option>
           </select>
         </div>
         <div>
@@ -1516,10 +1522,15 @@
     function saveNewWorker(e) {
       e.preventDefault();
       if (!canEditFieldData()) return;
+      const roleVal = (document.getElementById('newWorkerRole').value || '').trim();
+      if (/supervisor|सुपरवाइजर/i.test(roleVal)) {
+        showToast('⛔ Supervisors cannot be added as workers. Only an Engineer/Partner can manage supervisors.');
+        return;
+      }
       state.workers.unshift({
         id: Date.now(),
         name: document.getElementById('newWorkerName').value.trim(),
-        role: document.getElementById('newWorkerRole').value,
+        role: roleVal,
         wage: parseFloat(document.getElementById('newWorkerWage').value) || 500,
         status: 'P',
         advance: 0
